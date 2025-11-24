@@ -25,10 +25,15 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MapsViewModel by viewModels()
 
     private var map: GoogleMap? = null
-    private var markerA: Marker? = null
-    private var markerB: Marker? = null
+    private var markerStart: Marker? = null
+    private var markerDistination: Marker? = null
     private var routePolyline: Polyline? = null
-    private var animMarker: Marker? = null
+    private var animationMarker: Marker? = null
+
+    private lateinit var editTextStart: EditText
+    private lateinit var editTextDistination: EditText
+    private lateinit var findRouteButton: Button
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,21 +50,21 @@ class MainActivity : AppCompatActivity() {
             setupMap()
         }
 
-        val etA = findViewById<EditText>(R.id.etPointA)
-        val etB = findViewById<EditText>(R.id.etPointB)
-        val btn = findViewById<Button>(R.id.btnFindRoute)
+        editTextStart = findViewById(R.id.etPointA)
+        editTextDistination = findViewById<EditText>(R.id.etPointB)
+        findRouteButton = findViewById<Button>(R.id.btnFindRoute)
 
         // Optional: action on IME search
-        etB.setOnEditorActionListener { _, actionId, _ ->
+        editTextDistination.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                btn.performClick()
+                findRouteButton.performClick()
                 true
             } else false
         }
 
-        btn.setOnClickListener {
-            val aText = etA.text?.toString()?.trim().orEmpty()
-            val bText = etB.text?.toString()?.trim().orEmpty()
+        findRouteButton.setOnClickListener {
+            val aText = editTextStart.text?.toString()?.trim().orEmpty()
+            val bText = editTextDistination.text?.toString()?.trim().orEmpty()
             if (aText.isEmpty() || bText.isEmpty()) {
                 Toast.makeText(this, "Enter both addresses.", Toast.LENGTH_SHORT).show()
             } else {
@@ -87,49 +92,49 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderRoute(routePoints: RoutePoints) {
-        val a = LatLng(routePoints.pointA.latitude, routePoints.pointA.longitude)
-        val b = LatLng(routePoints.pointB.latitude, routePoints.pointB.longitude)
+        val start = LatLng(routePoints.pointStart.latitude, routePoints.pointStart.longitude)
+        val distination = LatLng(routePoints.pointEnd.latitude, routePoints.pointEnd.longitude)
 
         // Clear previous markers/polyline
-        markerA?.remove()
-        markerB?.remove()
-        animMarker?.remove()
+        markerStart?.remove()
+        markerDistination?.remove()
+        animationMarker?.remove()
         routePolyline?.remove()
 
         // Add markers
-        markerA = map?.addMarker(
+        markerStart = map?.addMarker(
             MarkerOptions()
-                .position(a)
-                .title("Point A")
+                .position(start)
+                .title("Point Start")
                 .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE))
         )
-        markerB = map?.addMarker(
+        markerDistination = map?.addMarker(
             MarkerOptions()
-                .position(b)
-                .title("Point B")
+                .position(distination)
+                .title("Point End")
                 .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
         )
 
-        // Draw straight polyline between A and B
+        // Draw straight polyline between Start and End
         routePolyline = map?.addPolyline(
             PolylineOptions()
-                .add(a, b)
+                .add(start, distination)
                 .color(0xFF1E88E5.toInt())
                 .width(8f)
                 .geodesic(true)
         )
 
         // Fit camera to both markers
-        val bounds = LatLngBounds.Builder().include(a).include(b).build()
+        val bounds = LatLngBounds.Builder().include(start).include(distination).build()
         map?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 120))
 
-        // Animate a traveling marker from A to B
-        animateMarkerAlongLine(a, b)
+        // Animate a traveling marker from Start to End
+        animateMarkerAlongLine(start, distination)
     }
 
     private fun animateMarkerAlongLine(start: LatLng, end: LatLng) {
         // Create the marker at start
-        animMarker = map?.addMarker(
+        animationMarker = map?.addMarker(
             MarkerOptions()
                 .position(start)
                 .title("Moving")
@@ -142,28 +147,28 @@ class MainActivity : AppCompatActivity() {
             addUpdateListener { va ->
                 val t = va.animatedValue as Float
                 val current = interpolate(t, start, end)
-                animMarker?.position = current
+                animationMarker?.position = current
                 // Optionally rotate based on bearing
                 val bearing = bearingBetween(start, end)
-                animMarker?.rotation = bearing
+                animationMarker?.rotation = bearing
             }
         }
         animator.start()
     }
 
     // Linear interpolation for LatLng
-    private fun interpolate(t: Float, a: LatLng, b: LatLng): LatLng {
-        val lat = a.latitude + (b.latitude - a.latitude) * t
-        val lng = a.longitude + (b.longitude - a.longitude) * t
+    private fun interpolate(t: Float, start: LatLng, end: LatLng): LatLng {
+        val lat = start.latitude + (end.latitude - start.latitude) * t
+        val lng = start.longitude + (end.longitude - start.longitude) * t
         return LatLng(lat, lng)
     }
 
     // Simple bearing computation
-    private fun bearingBetween(a: LatLng, b: LatLng): Float {
-        val lat1 = Math.toRadians(a.latitude)
-        val lon1 = Math.toRadians(a.longitude)
-        val lat2 = Math.toRadians(b.latitude)
-        val lon2 = Math.toRadians(b.longitude)
+    private fun bearingBetween(start: LatLng, end: LatLng): Float {
+        val lat1 = Math.toRadians(start.latitude)
+        val lon1 = Math.toRadians(start.longitude)
+        val lat2 = Math.toRadians(end.latitude)
+        val lon2 = Math.toRadians(end.longitude)
         val dLon = lon2 - lon1
         val y = Math.sin(dLon) * Math.cos(lat2)
         val x = Math.cos(lat1) * Math.sin(lat2) -
